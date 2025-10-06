@@ -30,8 +30,10 @@ def ocr_from_file(image_path, ollama_host=OLLAMA_HOST, model_name=MODEL, prompt=
         response = requests.post(f"{ollama_host}/api/chat", json=payload, timeout=120)
         response.raise_for_status()
         logging.info("Ollama API request successful.")
+        ocr_result = response.json()['message']['content']
+        logging.info(f"Ollama API response: {ocr_result}")
         
-        return response.json()['message']['content']
+        return ocr_result
         
     except Exception as e:
         logging.error(f"Error in OCR function: {e}")

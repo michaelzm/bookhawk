@@ -115,6 +115,7 @@
                             if (buffer) {
                                 try {
                                     const data = JSON.parse(buffer);
+                                    console.log("data:", data)
                                     if (data.initial_image_with_boxes) {
                                         setInitialImage(data.initial_image_with_boxes);
                                     } else {
@@ -135,8 +136,10 @@
 
                         lines.forEach(line => {
                             if (line) {
+                                console.log("line:", line)
                                 try {
                                     const data = JSON.parse(line);
+                                    console.log("data in line :", data)
                                     if (data.initial_image_with_boxes) {
                                         setInitialImage(data.initial_image_with_boxes);
                                     } else {
@@ -148,7 +151,7 @@
                             }
                         });
 
-                        read(); // Read the next chunk
+                        read();
                     };
 
                     read();
@@ -173,7 +176,7 @@
                     {initialImage && (
                         <div className="initial-image-container" style={{ marginTop: '20px' }}>
                             <h2>Initial Image with Detected Books</h2>
-                            <img src={`data:image/png;base64,${initialImage}`} alt="Initial image with boxes" />
+                            <img src={`data:image/jpeg;base64,${initialImage}`} alt="Initial image with boxes" />
                         </div>
                     )}
                     {uploadResults.length > 0 && (
@@ -189,11 +192,11 @@
                                             <div className="images-container">
                                                 <div className="image-box">
                                                     <h4>Detected Book</h4>
-                                                    {result.yolo_crop_b64 && <img src={`data:image/png;base64,${result.yolo_crop_b64}`} alt="YOLO cropped" />}
+                                                    {result.yolo_crop_b64 && <img src={`data:image/jpeg;base64,${result.yolo_crop_b64}`} alt="YOLO cropped" />}
                                                 </div>
                                                 <div className="image-box">
                                                     <h4>Segmented Book</h4>
-                                                    {result.sam_segmentation_b64 && <img src={`data:image/png;base64,${result.sam_segmentation_b64}`} alt="SAM segmented" />}
+                                                    {result.sam_segmentation_b64 && <img src={`data:image/jpeg;base64,${result.sam_segmentation_b64}`} alt="SAM segmented" />}
                                                 </div>
                                             </div>
                                             <h4>Book Information</h4>

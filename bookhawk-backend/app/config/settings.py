@@ -14,4 +14,4 @@ SAM_MODEL_PATH = os.getenv("SAM_MODEL_PATH", "sam_vit_b_01ec64.pth")
 
 # Model Configuration
 BOOK_CLASS_INDEX = int(os.getenv("BOOK_CLASS_INDEX", "73"))
-ABORT_BOOK_COUNT = int(os.getenv("ABORT_BOOK_COUNT", "30"))
+ABORT_BOOK_COUNT = int(os.getenv("ABORT_BOOK_COUNT", "3"))

@@ -57,7 +57,7 @@ def create_book_router(yolo_model, sam_predictor):
 
                 # Process each detected book
                 for i, box_info in enumerate(box_infos):
-                    if i >= ABORT_BOOK_COUNT:
+                    if i >= 3:
                         logging.warning("Aborting due to too many books")
                         break
 
@@ -106,6 +106,15 @@ def create_book_router(yolo_model, sam_predictor):
                 logging.error(f"Error processing and streaming image: {e}", exc_info=True)
                 yield json.dumps({"error": str(e)}) + "\\n"
 
-        return StreamingResponse(process_and_stream(), media_type="application/x-ndjson")
+        headers = {
+            'Cache-Control': 'no-cache',
+            'Connection': 'keep-alive',
+            'Content-Type': 'application/x-ndjson'
+        }
+        return StreamingResponse(
+            process_and_stream(),
+            media_type="application/x-ndjson",
+            headers=headers
+        )
 
     return router
