@@ -1,10 +1,8 @@
-*pt
-.jpeg
-__pycache__
 .env
-.aider*
-.env
-.env
-*.pth
-*.png
-*.bak
+data/
+app/private/*
+!app/private/README.md
+__pycache__/
+*.pyc
+.DS_Store
+compose.override.yaml

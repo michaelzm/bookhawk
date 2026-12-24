@@ -1,0 +1,17 @@
+# BookHawk: cp .env.example .env, edit it, then: mkdir -p data && docker compose up -d --build
+services:
+  bookhawk:
+    build: .
+    image: bookhawk:2
+    container_name: bookhawk
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/data                     # database, photos, covers (the container runs as user 1000)
+    ports:
+      - "8100:8100"                      # web pages, read-only, no login: home network only
+      - "127.0.0.1:8101:8101"            # API for Hermes: can change the library, keep it on this machine
+      # - "172.17.0.1:8101:8101"         # add this line if Hermes runs in Docker with its own network (address of docker0)
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    mem_limit: 1500m

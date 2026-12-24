@@ -1,97 +1,112 @@
-# BookHawk: Digitize Your Bookshelf 📚
+# BookHawk 📚🦅
 
-[![Python Version](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+**Photograph your bookshelves, get a library you can talk to.** BookHawk reads the spines with a local vision model, confirms every
+book in library catalogues, and asks you about the ones it cannot read. Self-hosted, no cloud LLM. Use it in your chat through
+[Hermes Agent](https://github.com/NousResearch/hermes-agent), in the browser, or as one HTML file on your phone.
 
-BookHawk is an intelligent application that uses computer vision and large language models to automatically identify and catalog books from an image of your bookshelf. Simply upload a photo, and BookHawk will detect each book, extract its title and author, and present the information in a clean, organized format.
+![A shelf photo and the library made from it](docs/demo.jpg)
 
-## ✨ Features
+- **Do I own that already?** Ask in the chat, in the shop, in your own words: *"Do I have anything by Stevenson?"*, *"something short for the train"*.
+- **It does not guess.** The model reads letters; the German National Library and Open Library decide which book it is. Unclear spine? You get a picture with the
+  book marked and answer in plain words: *"2"*, *"that's Carmilla"*, *"not a book"*.
+- **Cut-off spines work.** `…ODOR …TANE – EFFI BRI…` is matched letter by letter; the small number on a paperback often is half the ISBN.
+- **Your whole library in one file.** `/books file` sends a single HTML page with covers and summaries. It opens offline, also on an iPhone.
+- **Everything else you do with books:** read / unread, your stars, notes, who borrowed what, wishlist, rooms and shelves, undo, CSV export for Goodreads, StoryGraph and Calibre.
 
-- **Automatic Book Detection**: Utilizes the YOLOv10 model to accurately locate books in an image.
-- **Precise Segmentation**: Employs the SAM (Segment Anything Model) via the native implementation to isolate each detected book from its background.
-- **Intelligent Information Extraction**: Leverages a powerful multimodal large language model (Ollama with Qwen) to perform OCR and extract the book's title and author.
-- **Interactive Web Interface**: A user-friendly frontend built with React to upload images and view results in real-time.
-- **Streaming API**: A FastAPI backend that streams results as they are processed, providing a responsive user experience.
+> The demo shelf above is drawn, not photographed: `python3 tools/demo_shelf.py shelf.jpg` makes the same one, so you can try BookHawk without a camera.
 
-## 🚀 Demo
+## Quick start
 
-1.  **Upload an image of your bookshelf.**
-<img width="667" height="204" alt="Screenshot 2025-09-28 at 15 39 25" src="https://github.com/user-attachments/assets/cedef6e8-3ab6-40d1-a988-815096013f4c" />
+You need Docker and an OpenAI-compatible server with a **vision** model (vLLM, llama.cpp, Ollama, LM Studio, ninfer, or a hosted one).
 
+```bash
+git clone https://github.com/michaelzm/bookhawk.git && cd bookhawk
+cp .env.example .env        # set BOOKHAWK_MODEL_URL and BOOKHAWK_MODEL
+mkdir -p data && docker compose up -d --build
+```
 
-2.  **BookHawk detects and classifies each book.**
-<img width="1279" height="463" alt="Screenshot 2025-09-28 at 15 39 52" src="https://github.com/user-attachments/assets/2ca16109-b1b8-40f6-bab8-1823a6797a71" />
+The web pages are at <http://localhost:8100>.
 
+### With Hermes Agent
 
-3.  **View detailed information for each book.**
-<img width="1219" height="717" alt="Screenshot 2025-09-28 at 15 40 28" src="https://github.com/user-attachments/assets/80f4e490-c465-4a99-80a1-8e7d359b7874" />
+```bash
+hermes plugins install michaelzm/bookhawk/hermes-plugin --enable
+```
 
+Set `api_url` in the plugin's settings (`http://127.0.0.1:8101`; if Hermes runs in a container with its own network, see [AGENTS.md](AGENTS.md)), restart the gateway, and send:
 
-## 🛠️ Tech Stack
+| In the chat | What happens |
+|---|---|
+| `/books start living room` | photo session; send photos, one or two boards each, straight from the front |
+| `/books done` | the photos are read, you get a report and pictures of unclear spines |
+| `/books file` · `/books csv` | the whole library as one file |
+| `/books more` | the next unclear spines |
+| `/books stevenson` | quick search without the model |
+| *"I finished Walden, 4 stars"* · *"lent Ivanhoe to Alex"* · *"what should I read next?"* | the assistant uses the `books` tool |
+| quote any BookHawk message about a book and say what is wrong | the book is corrected |
 
-- **Backend**: FastAPI, Python
-- **Frontend**: React.js
-- **Computer Vision**:
-    - YOLOv10 for object detection
-    - Segment Anything Model (SAM) for segmentation (native implementation)
-- **LLM**: Ollama with a multimodal model (e.g., Qwen) for OCR and data extraction
-- **Deployment**: Docker (optional)
+With `language: de` there are German shortcuts: `/buchan`, `/buchaus`, `/buchabbruch`, `/buchmehr`, `/buchliste`.
+Photo sessions and quoted replies were built and tested with Signal; the commands and the tool work on every Hermes platform.
 
-## ⚙️ Getting Started
+**Does your agent have a memory?** Then add this to its `SOUL.md`, or it may answer from an old note instead of looking (ours did, and missed two books):
 
-### Prerequisites
+```
+- My books live in BookHawk. For every question about them call the tool `books` first, even if a memory, an old chat or a file already names titles.
+```
 
-- Python 3.9+
-- An available Ollama instance with a multimodal model.
+### Without a chat
 
-### Installation
+```bash
+curl -X POST localhost:8101/api/session/start -d '{"place": "hall"}'
+curl --data-binary @shelf.jpg localhost:8101/api/photo
+curl -X POST localhost:8101/api/session/finish -d '{}'
+```
 
-1.  **Clone the repository:**
-    ```bash
-    git clone https://github.com/michaelzm/bookhawk.git
-    cd bookhawk
-    ```
+## How it reads a shelf
 
-2.  **Create and activate a virtual environment:**
-    ```bash
-    python -m venv env
-    source env/bin/activate
-    ```
+1. **Rows and pieces.** The model marks the shelf boards on a small copy. Each row is cut from the full-resolution photo into overlapping pieces, so the text keeps its size.
+2. **List.** Every spine in a piece, with its position. Hidden letters become `…`; completing them from memory is forbidden.
+3. **Close-up.** Each spine is cut out, turned upright and read again, large, including the small numbers.
+4. **Which book is it?** ISBN from the printed number → title and author → only the visible letters → web search (optional) → a second look with the candidates side by side.
+   A match counts if its letters explain the spine *and* no other book does so about as well. Year and publisher are only shown if the edition is known.
+5. **Ask.** Whatever is left becomes a question, with up to three suggestions.
+6. **Describe.** Cover, category, topics and a two-sentence summary written from catalogue texts, never from the model's memory.
 
-3.  **Install the required dependencies:**
-    ```bash
-    pip install -r requirements.txt
-    ```
+No object detector and no segmentation model: on dense shelves, boxes from YOLO merged or halved neighbouring books (the first version of this project worked that way; it is still there
+under the tag `v1-yolo-sam`).
 
-4.  **Configure your environment:**
-    Create a `.env` file in the root directory and add the following, adjusting the values for your setup:
-    ```
-    OLLAMA_HOST="http://<your-ollama-host-ip>:11434"
-    MODEL="qwen2.5vl:7b"
-    PROMPT="You will receive a image of a book front view in a book shelf. Extract the author and title of the book image. Return the output as JSON. Output the JSON as {'author': .. , 'title': .., 'language': ..}. Do not mistake the genre or publisher as the author. If you cannot extract the author from the image, output the author that has published the book that you know of."
-    ```
+### Measured
 
-### Running the Application
+Four phone photos of a real, packed private shelf, every spine checked by hand afterwards: German and English paperbacks from the 1950s to today, tilted, worn, partly hidden by the board or
+by the next book. Qwen4-35B (4-bit) on one RTX 3090:
 
-1.  **Start the FastAPI server:**
-    To run the server and make it accessible on your local network, use:
-    ```bash
-    uvicorn main:app --host 0.0.0.0 --port 8000
-    ```
+| 316 spines found | |
+|---|---|
+| right book, confirmed by a catalogue | **255** |
+| turned into a question instead of a guess | **54** |
+| wrong book in the library | **0** |
+| not checkable (too little visible for a human, too) | 7 |
 
-2.  **Access the application:**
-    Open your web browser and navigate to `http://localhost:8000` or `http://<your-local-ip>:8000` from another device on your network.
+Of the 300 spines counted by hand, 9 were not noticed at all, and a few were seen twice. Reading and checking took 2 to 5 minutes per photo (65 to 93 spines). The rules were developed on this shelf, so expect a few more
+questions, and now and then a wrong book, on yours.
 
-## 🤝 Contributing
+How well are answers understood? 34 sloppy replies such as *"nope, none of those, it's frau jenny treibel"*, *"first name is wrong, title is right"* or *"sold it"*: all 34 did the right thing.
 
-Contributions are welcome! If you have ideas for new features, improvements, or bug fixes, please open an issue or submit a pull request.
+## Honest limits
 
-1.  Fork the Project
-2.  Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3.  Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4.  Push to the Branch (`git push origin feature/AmazingFeature`)
-5.  Open a Pull Request
+- It needs a capable vision model. Small ones read big titles and miss the rest.
+- Handwritten, foil-stamped or very thin spines become questions. So does a book that no catalogue knows.
+- Catalogues: very good for German books, good for English ones, thin elsewhere. Another catalogue is one function in `app/catalog.py`.
+- The web pages have no login. Keep them in your home network.
+- Languages of the interface: English and German.
 
-## 📄 License
+## Settings, development
 
-This project is licensed under the MIT License. See the `LICENSE` file for details.
+All settings are in [`.env.example`](.env.example). For AI agents there is [`AGENTS.md`](AGENTS.md) with installation steps and a map of the code.
+Tests run offline: `cd tests && python3 -m unittest`.
+
+Book data: [Deutsche Nationalbibliothek](https://www.dnb.de) (metadata CC0) and [Open Library](https://openlibrary.org). BookHawk caches answers, spaces its requests
+(Open Library: one per second) and pauses when a site asks it to. For more self-hosted Hermes building blocks (memory, mail, archive, sleep mode) see
+[hermes-improvement-kit](https://github.com/michaelzm/hermes-improvement-kit).
+
+MIT license.

@@ -1,0 +1,30 @@
+manifest_version: 2
+api_version: 1
+name: bookhawk
+version: 2.0.0
+kind: standalone
+description: Your bookshelf in the chat. Photograph shelves, ask "do I own ...?", rate, lend and correct books, get the whole library as one HTML file. Needs a running BookHawk (self-hosted, local vision model).
+author: michaelzm
+license: MIT
+homepage: https://github.com/michaelzm/bookhawk
+tags: [books, library, bookshelf, vision, signal, self-hosted, local-llm]
+requires_hermes: ">=1.0.3"
+provides_tools: [books]
+provides_hooks: [pre_gateway_dispatch]
+config_schema:
+  api_url:
+    type: string
+    default: http://127.0.0.1:8101
+    description: Address of BookHawk's API as seen from Hermes (http://host.docker.internal:8101 if Hermes runs in Docker)
+  api_token:
+    type: secret
+    description: Only if BOOKHAWK_API_TOKEN is set in BookHawk
+  language:
+    type: string
+    enum: [en, de]
+    default: en
+    description: de adds the German commands /buchan, /buchaus, /buchabbruch, /buchmehr and /buchliste
+  pause_url:
+    type: string
+    default: ""
+    description: 'Optional. While this address answers {"active": true}, chat messages belong to somebody else and are left alone'

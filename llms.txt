@@ -1,0 +1,8 @@
+# BookHawk
+
+> Self-hosted home library: photos of bookshelves are read by a local vision model, confirmed in library catalogues (DNB, Open Library) and managed by chat through Hermes Agent, in the browser, or as a single offline HTML file.
+
+- [README](README.md): what it does, quick start, commands, limits
+- [AGENTS.md](AGENTS.md): installation steps for AI agents, code map, rules
+- [.env.example](.env.example): every setting
+- [Hermes plugin](hermes-plugin/plugin.yaml): tool `books`, command `/books`, skill `bookhawk:library`
