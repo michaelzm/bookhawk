@@ -33,6 +33,9 @@ SEARXNG_URL = env("BOOKHAWK_SEARXNG_URL").rstrip("/")              # optional: w
 USE_DNB = flag("BOOKHAWK_DNB", True)                               # German National Library (metadata is CC0)
 USE_DNB_BLURBS = flag("BOOKHAWK_DNB_BLURBS", False)                # publisher blurbs: private use only
 USE_OPENLIBRARY = flag("BOOKHAWK_OPENLIBRARY", True)
+USE_WIKIPEDIA = flag("BOOKHAWK_WIKIPEDIA", True)                   # plot sections, only for the search by meaning
+WIKIPEDIA_GAP = float(env("BOOKHAWK_WIKIPEDIA_GAP", "1" if env("BOOKHAWK_CONTACT") else "7"))   # seconds; without a contact address it allows 10 a minute
+USE_WEB_PAGES = flag("BOOKHAWK_WEB_PAGES", True)                   # the same from pages SearXNG finds (robots.txt is respected)
 CONTACT = env("BOOKHAWK_CONTACT")                                  # optional contact in the User-Agent (Open Library: 3x rate)
 USER_AGENT = f"bookhawk/2 (self-hosted personal library{'; ' + CONTACT if CONTACT else ''})"
 

@@ -42,47 +42,76 @@ def _vec(b: bytes) -> array.array:
     return a
 
 
-def _embed_text(r) -> str:
+def _head(r) -> str:
     return ". ".join(x for x in (r["title"], r["subtitle"], r["authors"], r["category"], ", ".join(db.jlist(r["tags"]) or db.jlist(r["genres"])[:5]),
                                  r["summary"] or (r["description"] or "")[:500]) if x)
 
 
+def passages(text: str, size: int = 500) -> list[str]:
+    """A long text in pieces of whole sentences: one vector for all of it would blur everything that happens in the book."""
+    out = [""]
+    for s in re.split(r"(?<=[.!?…])\s+|\n+", (text or "").strip()):
+        if out[-1] and len(out[-1]) + len(s) > size:
+            out.append("")
+        out[-1] = f"{out[-1]} {s}".strip()[:2 * size]
+    if len(out) > 1 and len(out[-1]) < size * 0.3:
+        end = out.pop(); out[-1] += " " + end
+    return [p for p in out if len(p) > 40]
+
+
 def update_vectors() -> int:
-    """(Re)computes the vectors of books whose text changed."""
+    """(Re)computes the vectors of books whose texts changed. Part 0 is title, topics and summary, the others what happens in detail."""
     if not config.EMBED_URL:
         return 0
-    have = {v["book_id"]: v["text"] for v in db.q("SELECT book_id, text FROM vectors")}
-    todo = [(r["id"], t) for r in db.q("SELECT * FROM books WHERE status IN ('confirmed','corrected','user')") if (t := _embed_text(r)) != have.get(r["id"])]
-    for i in range(0, len(todo), 16):
-        part = todo[i:i + 16]
-        vs = llm.embed([t for _, t in part])
-        if vs is None:
-            return i
-        for (bid, t), v in zip(part, vs):
-            n = math.sqrt(sum(x * x for x in v)) or 1.0
-            db.run("INSERT OR REPLACE INTO vectors (book_id, text, vec) VALUES (?,?,?)", (bid, t, array.array("f", [x / n for x in v]).tobytes()))
-    return len(todo)
+    have: dict[int, list] = {}
+    for v in db.q("SELECT book_id, text, vec FROM passages ORDER BY book_id, part"):
+        have.setdefault(v["book_id"], []).append((v["text"], v["vec"]))
+    done = 0
+    for r in db.q("SELECT b.*, d.text AS plot FROM books b LEFT JOIN details d ON d.book_id=b.id AND d.key=b.key WHERE b.status IN ('confirmed','corrected','user')"):
+        texts, old = [_head(r)] + passages(r["description"]) + passages(r["plot"]), dict(have.get(r["id"], []))
+        if texts == [t for t, _ in have.get(r["id"], [])]:
+            continue
+        new = [t for t in dict.fromkeys(texts) if t not in old]
+        for i in range(0, len(new), 8):
+            vs = llm.embed(new[i:i + 8])
+            if vs is None:
+                return done
+            for t, v in zip(new[i:i + 8], vs):
+                n = math.sqrt(sum(x * x for x in v)) or 1.0
+                old[t] = array.array("f", [x / n for x in v]).tobytes()
+        with db.write_lock:
+            db.run("DELETE FROM passages WHERE book_id=?", (r["id"],))
+            for i, t in enumerate(texts):
+                db.run("INSERT INTO passages (book_id, part, text, vec) VALUES (?,?,?,?)", (r["id"], i, t, old[t]))
+        done += 1
+    return done
 
 
 def similar(text: str, n: int = 10, scope: str = "owned", leave_out: set[int] = frozenset()) -> list[tuple[float, object]]:
-    """Search by meaning: 'something funny about Scotland'."""
+    """Search by meaning: 'something funny about Scotland', 'the one where a whale sinks the ship'. Half of the score is the book as a
+    whole, half its best passage: passages alone find details, but lose the mood and the genre."""
     vs = llm.embed([f"Instruct: Given a wish or topic, find books that fit\nQuery: {text}"])
     if not vs:
         return []
-    q = vs[0]; m = math.sqrt(sum(x * x for x in q)) or 1.0
-    by_id = {r["id"]: r for r in rows(scope)}
-    got = [(sum(a * b for a, b in zip(_vec(v["vec"]), q)) / m, by_id[v["book_id"]]) for v in db.q("SELECT book_id, vec FROM vectors")
-           if v["book_id"] in by_id and v["book_id"] not in leave_out]
-    return sorted(got, key=lambda x: -x[0])[:n]
+    m = math.sqrt(sum(x * x for x in vs[0])) or 1.0
+    q, by_id = [x / m for x in vs[0]], {r["id"]: r for r in rows(scope) if r["id"] not in leave_out}
+    head, best = {}, {}
+    for v in db.q("SELECT book_id, part, vec FROM passages"):
+        if (bid := v["book_id"]) in by_id:
+            s = math.sumprod(_vec(v["vec"]), q)
+            best[bid] = max(best.get(bid, -1.0), s)
+            if v["part"] == 0:
+                head[bid] = s
+    return sorted((((s + best[i]) / 2, by_id[i]) for i, s in head.items()), key=lambda x: -x[0])[:n]
 
 
 def near(bid: int, n: int = 6) -> list:
     """Books close in meaning to one of the library."""
-    v = db.one("SELECT vec FROM vectors WHERE book_id=?", (bid,))
+    v = db.one("SELECT vec FROM passages WHERE book_id=? AND part=0", (bid,))
     if not v:
         return []
     q, by_id = _vec(v["vec"]), {r["id"]: r for r in rows()}
-    got = [(sum(a * b for a, b in zip(_vec(x["vec"]), q)), x["book_id"]) for x in db.q("SELECT book_id, vec FROM vectors WHERE book_id!=?", (bid,)) if x["book_id"] in by_id]
+    got = [(sum(a * b for a, b in zip(_vec(x["vec"]), q)), x["book_id"]) for x in db.q("SELECT book_id, vec FROM passages WHERE book_id!=? AND part=0", (bid,)) if x["book_id"] in by_id]
     return [by_id[i] for s, i in sorted(got, reverse=True)[:n] if s > 0.45]
 
 

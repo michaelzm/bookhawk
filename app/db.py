@@ -42,7 +42,8 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE TABLE IF NOT EXISTS questions (ref TEXT PRIMARY KEY, book_id INTEGER, asked REAL);   -- ref: id of the chat message about a book
 CREATE TABLE IF NOT EXISTS changes (
   id INTEGER PRIMARY KEY, at REAL, who TEXT, action TEXT, book_id INTEGER, before TEXT, after TEXT, undone REAL);
-CREATE TABLE IF NOT EXISTS vectors (book_id INTEGER PRIMARY KEY, text TEXT, vec BLOB);
+CREATE TABLE IF NOT EXISTS passages (book_id INTEGER, part INTEGER, text TEXT, vec BLOB, PRIMARY KEY (book_id, part));   -- search by meaning
+CREATE TABLE IF NOT EXISTS details (book_id INTEGER PRIMARY KEY, key TEXT, source TEXT, url TEXT, text TEXT, at REAL);   -- long texts, only for the search
 CREATE TABLE IF NOT EXISTS http_cache (url TEXT PRIMARY KEY, body BLOB, fetched REAL);
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
 """
@@ -71,6 +72,9 @@ def init() -> None:
     for k, v in BOOK_COLS.items():
         if k not in have:
             c.execute(f"ALTER TABLE books ADD COLUMN {k} {v}")
+    if c.execute("SELECT 1 FROM sqlite_master WHERE name='vectors'").fetchone():               # until December 2026: one vector per book
+        c.execute("INSERT OR IGNORE INTO passages SELECT book_id, 0, text, vec FROM vectors")
+        c.execute("DROP TABLE vectors")
     c.execute(f"PRAGMA user_version={VERSION}")
     for d in ("photos", "crops", "covers", "questions"):
         (config.DATA / d).mkdir(exist_ok=True)

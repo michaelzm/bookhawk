@@ -11,6 +11,8 @@ book in library catalogues, and asks you about the ones it cannot read. Self-hos
   book marked and answer in plain words: *"2"*, *"that's Carmilla"*, *"not a book"*.
 - **Cut-off spines work.** `…ODOR …TANE – EFFI BRI…` is matched letter by letter; the small number on a paperback often is half the ISBN.
 - **Your whole library in one file.** `/books file` sends a single HTML page with covers and summaries. It opens offline, also on an iPhone.
+- **Search for what happens in a book:** "the one where a whale sinks the ship". With an embeddings server, BookHawk collects plot texts (Wikipedia, publisher and
+  review pages) and searches them passage by passage. They stay in the search: no page, file or answer shows them, so nobody spoils an ending.
 - **Everything else you do with books:** read / unread, your stars, notes, who borrowed what, wishlist, rooms and shelves, undo, CSV export for Goodreads, StoryGraph and Calibre.
 
 > The demo shelf above is drawn, not photographed: `python3 tools/demo_shelf.py shelf.jpg` makes the same one, so you can try BookHawk without a camera.
@@ -105,7 +107,7 @@ How well are answers understood? 34 sloppy replies such as *"nope, none of those
 All settings are in [`.env.example`](.env.example). For AI agents there is [`AGENTS.md`](AGENTS.md) with installation steps and a map of the code.
 Tests run offline: `cd tests && python3 -m unittest`.
 
-Book data: [Deutsche Nationalbibliothek](https://www.dnb.de) (metadata CC0) and [Open Library](https://openlibrary.org). BookHawk caches answers, spaces its requests
+Book data: [Deutsche Nationalbibliothek](https://www.dnb.de) (metadata CC0), [Open Library](https://openlibrary.org) and, for the search, [Wikipedia](https://www.wikipedia.org) (CC BY-SA). BookHawk caches answers, spaces its requests
 (Open Library: one per second) and pauses when a site asks it to. For more self-hosted Hermes building blocks (memory, mail, archive, sleep mode) see
 [hermes-improvement-kit](https://github.com/michaelzm/hermes-improvement-kit).
 

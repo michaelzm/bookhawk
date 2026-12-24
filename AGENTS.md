@@ -33,7 +33,8 @@ Ask before exposing any port beyond the home network: the web pages have no logi
 | `app/process.py` | photo session, storing, report, worker thread |
 | `app/dialog.py` | questions, answers in plain words, what the assistant may change |
 | `app/enrich.py` | description, cover, rating, category, topics, summary, vectors |
-| `app/library.py` | search, statistics, change log with undo, CSV |
+| `app/details.py` | long plot texts for the search only: Wikipedia, web pages (robots.txt, public addresses only, copied text is checked) |
+| `app/library.py` | search (words, passages by meaning), statistics, change log with undo, CSV |
 | `app/export.py`, `app/ui.py` | the single HTML file, the web pages |
 | `app/main.py` | the two HTTP servers |
 | `hermes-plugin/` | tool `books`, command `/books`, photo and reply hook, skill |
@@ -45,4 +46,5 @@ Ask before exposing any port beyond the home network: the web pages have no logi
 - What the owner said (`status = user`) is never overwritten by a photo.
 - Every change through the chat goes through `library.change()`, so `undo` works.
 - Sources: respect robots.txt, terms and rate limits. No CAPTCHA or block is worked around; the source gets a pause.
+- Plot texts (`details`, `passages`) are never shown, exported or given to the assistant: spoilers, and other people's texts.
 - Tests run offline: `cd tests && python3 -m unittest`. Invent titles for new tests.

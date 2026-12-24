@@ -2,7 +2,7 @@
 import concurrent.futures as cf
 import json, logging, re, shutil, threading, time
 
-import catalog, config, db, dialog, enrich, holds, library, llm, reader, signalc
+import catalog, config, db, details, dialog, enrich, holds, library, llm, reader, signalc
 from fragments import HID, fold, tokens
 from i18n import CMD, t
 from fragments import _digits
@@ -259,6 +259,10 @@ def summary(session_id: int, minutes: int) -> str:
 
 def worker() -> None:
     """One thread for everything slow: photo sessions, forgotten sessions, missing details."""
+    try:
+        library.update_vectors()                               # after an update of BookHawk: texts it did not search before
+    except Exception:  # noqa: BLE001
+        log.exception("vectors")
     while True:
         enrich.WORK.wait(60)
         enrich.WORK.clear()
@@ -272,6 +276,14 @@ def worker() -> None:
                 holds.hold("book details", 3600)
                 try:
                     enrich.run()
+                finally:
+                    holds.release("book details")
+            elif details.todo():
+                holds.hold("book details", 1800)
+                try:
+                    if details.run():
+                        library.update_vectors()
+                        enrich.later()                         # and the next few
                 finally:
                     holds.release("book details")
         except Exception as e:  # noqa: BLE001 - the worker must survive everything

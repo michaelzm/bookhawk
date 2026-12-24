@@ -17,7 +17,7 @@ BOOKS = [("Mara Lind", "Wintersturm", {"category": "Crime & Thriller", "rating":
 class Base(unittest.TestCase):
     def setUp(self):
         db.init()
-        for t in ("books", "changes", "questions", "sightings", "photos", "sessions", "vectors"):
+        for t in ("books", "changes", "questions", "sightings", "photos", "sessions", "passages", "details"):
             db.run(f"DELETE FROM {t}")
         self.ids = [db.insert_book({"title": t, "authors": a, "key": dialog.book_key(t, a), "status": "confirmed", **kw}) for a, t, kw in BOOKS]
 

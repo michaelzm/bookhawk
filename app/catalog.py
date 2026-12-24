@@ -44,7 +44,8 @@ def pause(host: str, seconds: float, why: str) -> Blocked:
     return Blocked(f"{host}: {why}")
 
 
-def fetch(url: str, ttl_days: float = 90, timeout: float = 25, binary: bool = False, cache: bool = True, gap: float | None = None, ok=None):
+def fetch(url: str, ttl_days: float = 90, timeout: float = 25, binary: bool = False, cache: bool = True, gap: float | None = None, ok=None,
+          opener=None, limit: int | None = None, rest: float = 1800):
     """`ok(bytes)` decides whether an answer may be kept: maintenance pages and empty results must not."""
     if cache and (hit := db.cache_get(url, ttl_days)) is not None:
         return hit if binary else (hit.decode("utf-8", "replace") if isinstance(hit, bytes) else hit)
@@ -61,12 +62,12 @@ def fetch(url: str, ttl_days: float = 90, timeout: float = 25, binary: bool = Fa
     with slot:
         try:
             req = urllib.request.Request(url, headers={"User-Agent": config.USER_AGENT, "Accept-Language": f"{config.LANG},en;q=0.8"})
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                body, status = r.read(), r.status
+            with (opener or urllib.request.urlopen)(req, timeout=timeout) as r:
+                body, status = r.read(limit), r.status
             _fails[host] = 0
         except urllib.error.HTTPError as e:
             if e.code in (403, 429, 503):
-                raise pause(host, 1800, f"HTTP {e.code}") from e
+                raise pause(host, rest, f"HTTP {e.code}") from e
             raise
         except (OSError, http.client.HTTPException) as e:       # no connection, timeout, answer broken off
             _fails[host] = _fails.get(host, 0) + 1
@@ -352,14 +353,18 @@ def _to10(isbn13: str) -> str:
     return isbn13[3:12] + check10(isbn13[3:12])
 
 
-def web_snippets(query: str, n: int = 6) -> list[str]:
+def web_results(query: str) -> list[dict]:
     if not config.SEARXNG_URL:
         return []
     try:
         d = json.loads(fetch(f"{config.SEARXNG_URL}/search?" + urllib.parse.urlencode({"q": query, "format": "json"}), ttl_days=30, ok=_has_results))
     except (ValueError, OSError):
         return []
-    out = [" ".join(((r.get("title") or "") + ": " + (r.get("content") or "")).split())[:400] for r in d.get("results", [])[:n]]
+    return [r for r in d.get("results") or [] if isinstance(r, dict)]
+
+
+def web_snippets(query: str, n: int = 6) -> list[str]:
+    out = [" ".join(((r.get("title") or "") + ": " + (r.get("content") or "")).split())[:400] for r in web_results(query)[:n]]
     return [t for t in out if len(t) > 5]
 
 
